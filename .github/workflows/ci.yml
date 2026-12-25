@@ -39,6 +39,11 @@ jobs:
       - name: Tests
         run: npm test
 
+      - name: Tests des règles d'alerte
+        run: |
+          docker run --rm -v "$PWD/deploy/monitoring:/m:ro" --entrypoint promtool \
+            prom/prometheus:v3.4.1 test rules /m/tests/backup_test.yml
+
   # ═══════════════════════════════════════════════════════════════════════
   # Job 2 — Sécurité (secrets + vulnérabilités)
   # ═══════════════════════════════════════════════════════════════════════

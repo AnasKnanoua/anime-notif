@@ -19,6 +19,10 @@ WORK_DIR="/tmp/${BACKUP_NAME}"
 # Clé publique age pour chiffrer (récupère-la depuis ~/.config/sops/age/keys.txt)
 AGE_PUBLIC_KEY="${AGE_PUBLIC_KEY:-age1taeuuvysdpgy9lccadwl0g45qfjvcqp5dsfjn6pxkfufkuutf9ts9valqt}"
 
+# Dossier lu par node-exporter : c'est ainsi que Prometheus connaît la date de
+# la dernière sauvegarde réussie (alerte BackupTooOld).
+METRICS_DIR="${METRICS_DIR:-$PROJECT_ROOT/deploy/monitoring/textfile}"
+
 log() { echo "[$(date '+%H:%M:%S')] $*"; }
 
 if [ -z "$AGE_PUBLIC_KEY" ]; then
@@ -50,6 +54,13 @@ mkdir -p "$BACKUP_DIR" "$WORK_DIR"
 
 # ── 1. Sauvegarder subscriptions.json ────────────────────────────────────────
 log "Sauvegarde de subscriptions.json..."
+# Un fichier corrompu ne doit pas chasser les bonnes sauvegardes par rotation :
+# on s'arrête, et l'alerte BackupTooOld prévient.
+if ! python3 -c 'import json, sys; d = json.load(open(sys.argv[1])); sys.exit(not (isinstance(d, list) and d))' \
+  "$PROJECT_ROOT/data/subscriptions.json" 2>/dev/null; then
+  log "FATAL: subscriptions.json illisible, invalide ou vide"
+  exit 1
+fi
 cp "$PROJECT_ROOT/data/subscriptions.json" "$WORK_DIR/subscriptions.json"
 
 # ── 2. Sauvegarder les volumes Docker ────────────────────────────────────────
@@ -86,6 +97,16 @@ age --encrypt --recipient "$AGE_PUBLIC_KEY" \
 
 # ── 5. Valider : le nom final n'apparaît que si l'archive est complète ───────
 mv "${BACKUP_FILE}.partial" "$BACKUP_FILE"
+
+# Signaler la réussite à Prometheus. Écriture puis renommage : node-exporter ne
+# lit jamais un fichier à moitié écrit. Un échec ici n'annule pas la sauvegarde.
+METRIC_FILE="$METRICS_DIR/backup.prom"
+if echo "anime_notif_backup_last_success_timestamp_seconds $(date +%s)" > "$METRIC_FILE.tmp" &&
+  chmod 644 "$METRIC_FILE.tmp" && mv "$METRIC_FILE.tmp" "$METRIC_FILE"; then
+  log "Date de réussite transmise à Prometheus"
+else
+  log "ATTENTION: impossible d'écrire $METRIC_FILE"
+fi
 
 # ── 6. Rotation : garder les 7 dernières sauvegardes ─────────────────────────
 log "Rotation des anciennes sauvegardes..."

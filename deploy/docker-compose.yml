@@ -174,7 +174,8 @@ services:
     security_opt:
       - no-new-privileges:true
 
-  # Expose l'espace disque du VPS à Prometheus (alertes DiskSpace*).
+  # Expose à Prometheus l'espace disque du VPS (alertes DiskSpace*) et la date
+  # des sauvegardes, écrite par les scripts dans monitoring/textfile.
   node-exporter:
     image: prom/node-exporter:v1.9.1
     container_name: anime-notif-node-exporter
@@ -183,8 +184,11 @@ services:
       - '--path.rootfs=/host'
       - '--collector.disable-defaults'
       - '--collector.filesystem'
+      - '--collector.textfile'
+      - '--collector.textfile.directory=/textfile'
     volumes:
       - /:/host:ro,rslave
+      - ./monitoring/textfile:/textfile:ro
     expose:
       - '9100'
     read_only: true

@@ -27,3 +27,6 @@ coverage/
 .idea/
 .env.staging
 data-staging/
+
+# Métriques écrites par les scripts de sauvegarde
+deploy/monitoring/textfile/*.prom*

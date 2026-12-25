@@ -234,6 +234,9 @@ docker compose logs --tail 50 <svc>   # pourquoi c'est tombé ?
 df -h / && free -h && uptime          # la machine va-t-elle bien ?
 ```
 
+Une sauvegarde chiffrée est créée chaque nuit sur le VPS, puis copiée et vérifiée sur le PC de
+développement par `scripts/fetch-backup.sh` (voir [backup.md](docs/runbooks/backup.md)).
+
 Les procédures détaillées de résolution d'incident sont dans
 [`docs/runbooks/`](docs/runbooks/).
 
