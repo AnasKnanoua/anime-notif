@@ -44,15 +44,15 @@ docker compose exec web curl -s localhost:3000/health
 
 ## Résolution
 
-| Cause                                   | Action                                                                                                                      |
-| --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| Conteneur crashé                        | `docker compose up -d web`                                                                                                  |
-| `.env` manquant/incomplet               | Vérifier `.env` contre `.env.example`, puis `docker compose up -d web`                                                      |
-| `subscriptions.json` corrompu ou absent | `cp ../subscriptions.example.json ../data/subscriptions.json` puis corriger les permissions (voir ci-dessous) et redémarrer |
-| Mauvaises permissions sur `/data`       | `sudo chown -R 1000:1001 ../data && sudo chmod -R g+rw ../data`                                                             |
-| OOMKilled                               | Augmenter `deploy.resources.limits.memory` dans le compose, rebuild                                                         |
-| Image cassée                            | `docker compose up -d --build web`                                                                                          |
-| Docker lui-même arrêté                  | `sudo systemctl status docker` puis `sudo systemctl start docker`                                                           |
+| Cause                                   | Action                                                                                                                                                  |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Conteneur crashé                        | `docker compose up -d web`                                                                                                                              |
+| `.env` manquant/incomplet               | Vérifier `.env` contre `.env.example`, puis `docker compose up -d web`                                                                                  |
+| `subscriptions.json` corrompu ou absent | Le restaurer depuis une sauvegarde : [backup.md](backup.md). **Ne jamais** le remplacer par le fichier d'exemple : tous les abonnements seraient perdus |
+| Mauvaises permissions sur `/data`       | `sudo chown -R 1000:1001 ../data && sudo chmod -R g+rw ../data`                                                                                         |
+| OOMKilled                               | Augmenter `deploy.resources.limits.memory` dans le compose, rebuild                                                                                     |
+| Image cassée                            | `docker compose up -d --build web`                                                                                                                      |
+| Docker lui-même arrêté                  | `sudo systemctl status docker` puis `sudo systemctl start docker`                                                                                       |
 
 ## Vérification
 

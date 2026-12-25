@@ -1,0 +1,12 @@
+# Sur le PC de développement. Installation : docs/runbooks/backup.md
+[Unit]
+Description=Copie de la dernière sauvegarde Anime Notif depuis le VPS
+StartLimitIntervalSec=3h
+StartLimitBurst=5
+
+[Service]
+Type=oneshot
+ExecStart=%h/Documents/projets/anime-notif/scripts/fetch-backup.sh
+# Le réseau n'est pas toujours prêt juste après l'allumage du PC.
+Restart=on-failure
+RestartSec=10min

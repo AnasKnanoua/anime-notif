@@ -1,0 +1,10 @@
+[Unit]
+Description=Copie quotidienne de la sauvegarde Anime Notif
+
+[Timer]
+OnCalendar=*-*-* 12:30
+# PC éteint à 12 h 30 : la copie se fait au prochain démarrage.
+Persistent=true
+
+[Install]
+WantedBy=timers.target

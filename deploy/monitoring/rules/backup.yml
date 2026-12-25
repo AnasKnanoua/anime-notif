@@ -1,0 +1,27 @@
+groups:
+  - name: backup
+    rules:
+      # `absent` couvre le cas où aucune date n'a jamais été transmise : sans lui,
+      # une métrique manquante ne déclencherait rien.
+      - alert: BackupTooOld
+        expr: |
+          time() - anime_notif_backup_last_success_timestamp_seconds{job="node"} > 26 * 3600
+          or absent(anime_notif_backup_last_success_timestamp_seconds{job="node"})
+        for: 1h
+        labels:
+          severity: critical
+        annotations:
+          summary: 'Aucune sauvegarde réussie depuis plus de 26 heures'
+          description: 'Lire ~/backups/backup.log sur le VPS. Runbook : backup.md'
+
+      # 7 jours : le PC qui fait la copie peut rester éteint quelques jours.
+      - alert: OffsiteBackupTooOld
+        expr: |
+          time() - anime_notif_backup_offsite_timestamp_seconds{job="node"} > 7 * 86400
+          or absent(anime_notif_backup_offsite_timestamp_seconds{job="node"})
+        for: 1h
+        labels:
+          severity: warning
+        annotations:
+          summary: 'Aucune copie de sauvegarde hors du VPS depuis 7 jours'
+          description: 'Lancer scripts/fetch-backup.sh sur le PC. Runbook : backup.md'

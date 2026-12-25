@@ -1,0 +1,77 @@
+# Tests des alertes de sauvegarde, sans Prometheus en marche :
+#   docker run --rm -v "$PWD/deploy/monitoring:/m:ro" --entrypoint promtool \
+#     prom/prometheus:v3.4.1 test rules /m/tests/backup_test.yml
+rule_files:
+  - ../rules/backup.yml
+
+evaluation_interval: 5m
+
+tests:
+  # Sauvegarde faite à l'instant 0, puis plus rien.
+  - name: sauvegarde trop ancienne
+    interval: 5m
+    input_series:
+      - series: 'anime_notif_backup_last_success_timestamp_seconds{job="node"}'
+        values: '0x600'
+      - series: 'anime_notif_backup_offsite_timestamp_seconds{job="node"}'
+        values: '0x600'
+    alert_rule_test:
+      - eval_time: 25h
+        alertname: BackupTooOld
+        exp_alerts: []
+      - eval_time: 28h
+        alertname: BackupTooOld
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              job: node
+            exp_annotations:
+              summary: 'Aucune sauvegarde réussie depuis plus de 26 heures'
+              description: 'Lire ~/backups/backup.log sur le VPS. Runbook : backup.md'
+      - eval_time: 28h
+        alertname: OffsiteBackupTooOld
+        exp_alerts: []
+
+  - name: aucune date jamais transmise
+    interval: 5m
+    input_series:
+      - series: 'up{job="node"}'
+        values: '1x600'
+    alert_rule_test:
+      - eval_time: 2h
+        alertname: BackupTooOld
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              job: node
+            exp_annotations:
+              summary: 'Aucune sauvegarde réussie depuis plus de 26 heures'
+              description: 'Lire ~/backups/backup.log sur le VPS. Runbook : backup.md'
+      - eval_time: 2h
+        alertname: OffsiteBackupTooOld
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job: node
+            exp_annotations:
+              summary: 'Aucune copie de sauvegarde hors du VPS depuis 7 jours'
+              description: 'Lancer scripts/fetch-backup.sh sur le PC. Runbook : backup.md'
+
+  - name: copie hors VPS trop ancienne
+    interval: 1h
+    input_series:
+      - series: 'anime_notif_backup_offsite_timestamp_seconds{job="node"}'
+        values: '0x200'
+    alert_rule_test:
+      - eval_time: 167h
+        alertname: OffsiteBackupTooOld
+        exp_alerts: []
+      - eval_time: 171h
+        alertname: OffsiteBackupTooOld
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job: node
+            exp_annotations:
+              summary: 'Aucune copie de sauvegarde hors du VPS depuis 7 jours'
+              description: 'Lancer scripts/fetch-backup.sh sur le PC. Runbook : backup.md'
