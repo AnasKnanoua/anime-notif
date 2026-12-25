@@ -32,6 +32,8 @@ curl -s -o /dev/null -w "%{http_code}\n" https://voiranime.cx/
 # 5xx, 000, ou timeout = site down
 ```
 
+Si le site a **changé de domaine** : voir « Changer l'adresse de VoirAnime » dans le README.
+
 Si le site est down : **rien à faire**, le worker réessaiera au prochain cycle.
 L'alerte se résoudra seule quand le site reviendra.
 

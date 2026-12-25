@@ -130,6 +130,18 @@ docker run --rm node:22-alpine sh -c \
 
 Placer le résultat dans `ANIME_WEB_PASSWORD_HASH` du `.env`.
 
+### Changer l'adresse de VoirAnime
+
+Quand le site change de domaine, une seule ligne à modifier dans le `.env` du VPS :
+
+```bash
+nano ~/anime-notif/.env          # ANIME_SITE_URL=https://nouveau-domaine
+cd ~/anime-notif/deploy && docker compose up -d web worker
+```
+
+Les abonnements existants suivent automatiquement : seul le chemin de leur URL est utilisé.
+L'alerte `AnimeSiteUnreachable` prévient sur Discord quand plus aucun anime n'est lisible.
+
 ### Permissions du dossier data
 
 Le conteneur tourne avec l'utilisateur `node` (UID 1000) et l'utilisateur du VPS

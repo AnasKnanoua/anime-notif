@@ -17,14 +17,27 @@ const httpRequestDuration = new client.Histogram({
   buckets: [0.01, 0.05, 0.1, 0.25, 0.5, 1, 2.5],
 });
 
+/**
+ * Nom de route utilisé dans les métriques.
+ * JAMAIS l'URL brute : chaque valeur différente crée ~11 séries Prometheus,
+ * et les bots testent des milliers d'URLs → disque plein (panne du 25/12/2026).
+ */
+function routeLabel(req, res) {
+  if (req.route) return req.route.path;
+  return res.statusCode < 400 ? 'statique' : 'inconnue';
+}
+
 function metricsMiddleware(req, res, next) {
   if (req.path === '/metrics' || req.path === '/health') {
     return next();
   }
   const end = httpRequestDuration.startTimer();
   res.on('finish', () => {
-    const route = req.route ? req.route.path : req.path;
-    const labels = { method: req.method, route, status_code: res.statusCode };
+    const labels = {
+      method: req.method,
+      route: routeLabel(req, res),
+      status_code: res.statusCode,
+    };
     httpRequestsTotal.inc(labels);
     end(labels);
   });
@@ -36,4 +49,4 @@ async function metricsHandler(_req, res) {
   res.end(await client.register.metrics());
 }
 
-module.exports = { metricsMiddleware, metricsHandler };
+module.exports = { metricsMiddleware, metricsHandler, routeLabel };
