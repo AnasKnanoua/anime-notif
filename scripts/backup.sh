@@ -26,6 +26,26 @@ if [ -z "$AGE_PUBLIC_KEY" ]; then
   exit 1
 fi
 
+BACKUP_FILE="$BACKUP_DIR/${BACKUP_NAME}.tar.gz.age"
+
+# Exécuté à CHAQUE sortie du script, succès ou échec : une sauvegarde ratée
+# ne laisse ni fichiers en clair dans /tmp, ni archive tronquée.
+cleanup() {
+  rm -rf "$WORK_DIR" "/tmp/${BACKUP_NAME}.tar.gz" "${BACKUP_FILE}.partial"
+}
+trap cleanup EXIT
+
+# Refuser de démarrer si le disque est presque plein : mieux vaut une
+# sauvegarde manquée qu'un site en panne.
+MIN_FREE_MB="${MIN_FREE_MB:-2048}"
+for dir in /tmp "$HOME"; do
+  free_mb=$(df --output=avail -m "$dir" | tail -1 | tr -d ' ')
+  if [ "$free_mb" -lt "$MIN_FREE_MB" ]; then
+    log "FATAL: ${free_mb} Mo libres sur $dir, minimum ${MIN_FREE_MB} Mo"
+    exit 1
+  fi
+done
+
 mkdir -p "$BACKUP_DIR" "$WORK_DIR"
 
 # ── 1. Sauvegarder subscriptions.json ────────────────────────────────────────
@@ -46,7 +66,7 @@ backup_volume() {
 }
 
 backup_volume "anime-notif_grafana-data" "grafana-data.tar.gz"
-backup_volume "anime-notif_prometheus-data" "prometheus-data.tar.gz"
+# Prometheus n'est pas sauvegardé : métriques volumineuses et jetables.
 
 # Uptime Kuma stocke ses données dans data/uptime-kuma (bind mount)
 if [ -d "$PROJECT_ROOT/data/uptime-kuma" ]; then
@@ -61,15 +81,15 @@ tar czf "/tmp/${BACKUP_NAME}.tar.gz" -C /tmp "$BACKUP_NAME"
 # ── 4. Chiffrer avec age ─────────────────────────────────────────────────────
 log "Chiffrement..."
 age --encrypt --recipient "$AGE_PUBLIC_KEY" \
-  --output "$BACKUP_DIR/${BACKUP_NAME}.tar.gz.age" \
+  --output "${BACKUP_FILE}.partial" \
   "/tmp/${BACKUP_NAME}.tar.gz"
 
-# ── 5. Nettoyer les fichiers temporaires en clair ────────────────────────────
-rm -rf "$WORK_DIR" "/tmp/${BACKUP_NAME}.tar.gz"
+# ── 5. Valider : le nom final n'apparaît que si l'archive est complète ───────
+mv "${BACKUP_FILE}.partial" "$BACKUP_FILE"
 
 # ── 6. Rotation : garder les 7 dernières sauvegardes ─────────────────────────
 log "Rotation des anciennes sauvegardes..."
 ls -t "$BACKUP_DIR"/anime-notif_*.tar.gz.age 2>/dev/null | tail -n +8 | xargs -r rm --
 
-log "✅ Sauvegarde terminée : $BACKUP_DIR/${BACKUP_NAME}.tar.gz.age"
-log "   Taille : $(du -h "$BACKUP_DIR/${BACKUP_NAME}.tar.gz.age" | cut -f1)"
+log "✅ Sauvegarde terminée : $BACKUP_FILE"
+log "   Taille : $(du -h "$BACKUP_FILE" | cut -f1)"

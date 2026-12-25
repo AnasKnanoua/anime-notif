@@ -25,10 +25,11 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 
 # Puis le code du worker
+COPY src/shared/ ./src/shared/
 COPY src/worker/ ./src/worker/
 
-# Basculer en utilisateur non-root
-USER node
+# Basculer en utilisateur non-root (1000 = l'utilisateur « node » de l'image)
+USER 1000
 
 # Healthcheck basé sur le fichier heartbeat :
 # Le worker touche /tmp/.heartbeat à la fin de chaque cycle.
@@ -39,6 +40,6 @@ USER node
 # Note : on utilise 'stat -c %Y' (GNU coreutils, dispo sur Alpine)
 # pour lire le timestamp de dernière modification en epoch.
 HEALTHCHECK --interval=60s --timeout=5s --start-period=30s --retries=2 \
-  CMD test $(( $(date +%s) - $(stat -c %Y /tmp/.heartbeat 2>/dev/null || echo 0) )) -lt 3600 || exit 1
+  CMD ["sh", "-c", "test $(( $(date +%s) - $(stat -c %Y /tmp/.heartbeat 2>/dev/null || echo 0) )) -lt 3600"]
 
 CMD ["node", "src/worker/index.js"]

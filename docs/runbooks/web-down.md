@@ -76,4 +76,5 @@ sudo systemctl status docker         # démon Docker actif ?
 docker system df                     # Docker consomme trop ?
 ```
 
-Si le disque est plein : `docker system prune -a` (attention, supprime les images non utilisées).
+Si le disque est plein : suivre [disk-full.md](disk-full.md). Ne **pas** lancer `docker system prune -a` :
+un conteneur arrêté par la panne serait supprimé avec son image.

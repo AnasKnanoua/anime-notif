@@ -4,10 +4,12 @@
 //
 // Reproduit exactement la logique de ton workflow n8n :
 // 1. Requête GET sur la page de l'anime
-// 2. Regex pour trouver tous les liens d'épisodes VOSTFR
+// 2. Regex pour trouver tous les liens d'épisodes (VOSTFR ou VF)
 // 3. Extraction de l'image de couverture (og:image)
 // 4. Retourne le numéro max + l'URL de l'épisode + l'image
 // ─────────────────────────────────────────────────────────────────────────────
+
+const { toCurrentSite, animeSlug } = require('../shared/anime-site');
 
 /**
  * Parse le HTML d'une page anime et extrait les épisodes.
@@ -21,8 +23,7 @@ function parseAnimePage(html, animeUrl) {
   // On extrait le slug depuis le CHEMIN de l'URL, sans dépendre du domaine.
   // "https://voiranime.cx/anime/mushoku-tensei-3/" → "mushoku-tensei-3"
   // Si le site change encore de domaine, cette fonction n'a pas à bouger.
-  const pathname = new URL(animeUrl).pathname; // "/anime/mushoku-tensei-3/"
-  const baseSlug = pathname.replace(/^\/anime\//, '').replace(/\/$/, '');
+  const baseSlug = animeSlug(animeUrl);
 
   const escapedSlug = baseSlug.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -31,7 +32,7 @@ function parseAnimePage(html, animeUrl) {
   // que des liens relatifs
   //   href="/anime/<slug>/<slug>-03-vostfr/"
   const regex = new RegExp(
-    `href="((?:https?://[^"/]+)?/anime/${escapedSlug}/[^"]*-(\\d+)-vostfr[^"]*)"`,
+    `href="((?:https?://[^"/]+)?/anime/${escapedSlug}/[^"]*-(\\d+)-(?:vostfr|vf)\\b[^"]*)"`,
     'g',
   );
 
@@ -72,6 +73,8 @@ function parseAnimePage(html, animeUrl) {
  */
 async function getLatestEpisode(animeUrl, options = {}) {
   try {
+    // L'URL enregistrée peut dater d'un ancien domaine : on prend le domaine actuel.
+    animeUrl = toCurrentSite(animeUrl);
     const response = await fetch(animeUrl, {
       headers: {
         'User-Agent': options.userAgent || 'AnimeNotif/1.0',

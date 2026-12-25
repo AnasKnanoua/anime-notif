@@ -5,6 +5,11 @@ const app = express();
 const packageJson = require('../../package.json');
 
 const { metricsMiddleware, metricsHandler } = require('./metrics');
+const { SITE_URL, isAnimeUrl, toCurrentSite, animeSlug } = require('../shared/anime-site');
+
+// Caddy est le seul proxy devant Express : on lui fait confiance pour l'IP du
+// visiteur. Sans ça, le rate limit compte tous les visiteurs comme un seul.
+app.set('trust proxy', 1);
 
 app.use(metricsMiddleware);
 app.get('/metrics', metricsHandler);
@@ -30,11 +35,6 @@ const PASSWORD_HASH = process.env.ANIME_WEB_PASSWORD_HASH;
 const DISCORD_WEBHOOK = process.env.DISCORD_WEBHOOK_URL; // ◄ Le webhook est maintenant caché ici
 const PORT = process.env.PORT || 3000;
 
-// Domaine du site d'anime, configurable sans toucher au code.
-// Si VoirAnime change encore d'adresse : modifier ANIME_SITE_URL dans le .env.
-const ANIME_SITE_URL = (process.env.ANIME_SITE_URL || 'https://voiranime.cx').replace(/\/$/, '');
-const ANIME_URL_PREFIX = `${ANIME_SITE_URL}/anime/`;
-
 // Vérification de sécurité au démarrage du serveur
 if (!PASSWORD_HASH || !DISCORD_WEBHOOK) {
   console.error(
@@ -53,6 +53,11 @@ app.use('/api', (req, res, next) => {
     return res.status(401).json({ error: 'Mot de passe incorrect' });
   }
   next();
+});
+
+// Adresse actuelle du site, affichée par la page web (rien de secret ici).
+app.get('/config', (req, res) => {
+  res.json({ anime_site_url: SITE_URL });
 });
 
 /**
@@ -126,16 +131,21 @@ app.get('/api/subscriptions', (req, res) => {
 app.post('/api/subscribe', (req, res) => {
   const { anime_name, anime_url } = req.body;
   if (!anime_name || !anime_url) return res.status(400).json({ error: 'Champs manquants' });
-  if (!anime_url.startsWith(ANIME_URL_PREFIX)) {
-    return res.status(400).json({ error: `URL invalide (attendu : ${ANIME_URL_PREFIX}...)` });
+  if (!isAnimeUrl(anime_url)) {
+    return res.status(400).json({ error: `URL invalide (attendu : ${SITE_URL}/anime/...)` });
   }
   const subs = readSubs();
-  if (subs.find((s) => s.anime_url === anime_url)) {
+  if (subs.find((s) => animeSlug(s.anime_url) === animeSlug(anime_url))) {
     return res.status(409).json({ error: 'Déjà abonné' });
   }
 
   // Utilisation de la variable masquée
-  subs.push({ anime_name, anime_url, discord_webhook: DISCORD_WEBHOOK, last_episode: 0 });
+  subs.push({
+    anime_name,
+    anime_url: toCurrentSite(anime_url),
+    discord_webhook: DISCORD_WEBHOOK,
+    last_episode: 0,
+  });
   writeSubs(subs);
   res.json({ success: true });
 });

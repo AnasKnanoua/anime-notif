@@ -9,3 +9,25 @@ groups:
         annotations:
           summary: 'La cible {{ $labels.job }} est indisponible'
           description: 'Prometheus ne joint plus {{ $labels.instance }}.'
+
+      - alert: DiskSpaceLow
+        expr: |
+          node_filesystem_avail_bytes{job="node", mountpoint="/"}
+          / node_filesystem_size_bytes{job="node", mountpoint="/"} < 0.20
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: 'Disque du VPS rempli à plus de 80 %'
+          description: 'Il reste {{ $value | humanizePercentage }} de libre. Runbook : disk-full.md'
+
+      - alert: DiskSpaceCritical
+        expr: |
+          node_filesystem_avail_bytes{job="node", mountpoint="/"}
+          / node_filesystem_size_bytes{job="node", mountpoint="/"} < 0.10
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: 'Disque du VPS rempli à plus de 90 %'
+          description: 'Il reste {{ $value | humanizePercentage }} de libre. À traiter maintenant : disk-full.md'

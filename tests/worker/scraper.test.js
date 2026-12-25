@@ -1,4 +1,4 @@
-const { parseAnimePage } = require('../../src/worker/scraper');
+const { parseAnimePage, getLatestEpisode } = require('../../src/worker/scraper');
 
 // HTML simulé — reproduit la structure réelle de voiranime.cx
 // sans dépendre du site. Si le site change, tu mets à jour CE HTML,
@@ -95,5 +95,31 @@ describe('parseAnimePage', () => {
     expect(result.episodeUrl).toBe(
       'https://voiranime.cx/anime/mushoku-tensei-3/mushoku-tensei-3-07-vostfr/',
     );
+  });
+
+  it('trouve aussi les épisodes en VF', () => {
+    const html = `
+      <a href="https://voiranime.cx/anime/mushoku-tensei-3/mushoku-tensei-3-04-vf/">Ep 4</a>
+    `;
+
+    expect(parseAnimePage(html, ANIME_URL).episodeNumber).toBe(4);
+  });
+});
+
+describe('getLatestEpisode', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('interroge le domaine actuel même si l’abonnement contient un ancien domaine', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, text: async () => FAKE_HTML });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const result = await getLatestEpisode('https://voir-anime.to/anime/mushoku-tensei-3/');
+
+    expect(fetchMock.mock.calls[0][0]).toBe(ANIME_URL);
+    expect(result.episodeNumber).toBe(3);
+  });
+
+  it('ne plante pas si une URL enregistrée est invalide', async () => {
+    expect(await getLatestEpisode('pas une url')).toBeNull();
   });
 });

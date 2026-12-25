@@ -18,3 +18,14 @@ groups:
         annotations:
           summary: 'Aucun cycle de scraping réussi depuis 45 minutes'
           description: 'Le worker tourne mais ne scrape plus. Vérifier les logs.'
+
+      - alert: AnimeSiteUnreachable
+        expr: |
+          sum(increase(scrape_errors_total{job="anime-worker"}[3h]))
+          >= 4 * sum(animes_tracked_total{job="anime-worker"} > 0)
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Plus aucun anime n'est lisible sur VoirAnime"
+          description: 'Le site a peut-être changé de domaine : modifier ANIME_SITE_URL dans le .env.'

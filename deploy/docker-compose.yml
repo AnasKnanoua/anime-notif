@@ -151,7 +151,9 @@ services:
     restart: unless-stopped
     command:
       - '--config.file=/etc/prometheus/prometheus.yml'
+      # Première limite atteinte = suppression des plus vieilles métriques.
       - '--storage.tsdb.retention.time=30d'
+      - '--storage.tsdb.retention.size=1GB'
       - '--storage.tsdb.path=/prometheus'
     volumes:
       - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
@@ -164,6 +166,33 @@ services:
         limits:
           cpus: '0.25'
           memory: 256M
+    logging:
+      driver: json-file
+      options:
+        max-size: '10m'
+        max-file: '3'
+    security_opt:
+      - no-new-privileges:true
+
+  # Expose l'espace disque du VPS à Prometheus (alertes DiskSpace*).
+  node-exporter:
+    image: prom/node-exporter:v1.9.1
+    container_name: anime-notif-node-exporter
+    restart: unless-stopped
+    command:
+      - '--path.rootfs=/host'
+      - '--collector.disable-defaults'
+      - '--collector.filesystem'
+    volumes:
+      - /:/host:ro,rslave
+    expose:
+      - '9100'
+    read_only: true
+    deploy:
+      resources:
+        limits:
+          cpus: '0.10'
+          memory: 64M
     logging:
       driver: json-file
       options:
